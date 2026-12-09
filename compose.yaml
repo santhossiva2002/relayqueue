@@ -1,0 +1,36 @@
+name: relayqueue
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: relayqueue
+      POSTGRES_USER: relayqueue
+      POSTGRES_PASSWORD: relayqueue-local-only
+    volumes:
+      - relayqueue-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "relayqueue", "-d", "relayqueue"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  receiver:
+    image: python:3.12-alpine
+    command: ["python", "/demo/receiver.py"]
+    volumes:
+      - ./demo/receiver.py:/demo/receiver.py:ro
+  app:
+    build: .
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/relayqueue
+      SPRING_DATASOURCE_USERNAME: relayqueue
+      SPRING_DATASOURCE_PASSWORD: relayqueue-local-only
+      RELAY_RECEIVER: http://receiver:8091/hook
+    depends_on:
+      db:
+        condition: service_healthy
+      receiver:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8090:8090"
+volumes:
+  relayqueue-data:
